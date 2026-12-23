@@ -11,7 +11,7 @@ First public release of Environ, implementing the complete v1.0 scope described 
 - GitHub Actions **CI** (formatting, clippy, core/shells/services/GPUI tests with all eleven live shells on Ubuntu 24.04) and **Release** workflow (tag `v*` → `.deb`, portable tarball, `SHA256SUMS`, GitHub Release).
 - Dependabot for Cargo and GitHub Actions, categorized release notes, bug/feature issue forms, PR template.
 - `CONTRIBUTING.md`, `SUPPORT.md`, updated `SECURITY.md`, `.gitattributes`, `.editorconfig`; no Code of Conduct file (per project owner).
-- Helper scripts: `script/install-linux-deps.sh`, `script/install-test-shells.sh` (pinned PowerShell 7.7.1, Nushell 0.118.0, Elvish 0.21.0, Xonsh 0.19.4), `packaging/build-tarball.sh`.
+- Helper scripts: `script/install-linux-deps.sh`, `script/install-test-shells.sh` (pinned PowerShell 7.7.1, Nushell 0.118.0, Elvish 0.21.0, Xonsh 0.19.3), `packaging/build-tarball.sh`.
 - README badges, install instructions for release artifacts and screenshot previews.
 - App About page now shows the license and repository URL.
 

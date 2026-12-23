@@ -28,7 +28,7 @@ All eleven shell IDs ship in v1.0. Each adapter is validated by unit tests, gold
 - PowerShell 7.7.1
 - Nushell 0.118.0
 - Elvish 0.21.0+Debian
-- Xonsh 0.19.4
+- Xonsh 0.19.4 locally; CI installs pinned Xonsh 0.19.3 from PyPI (the Debian `0.19.4+dfsg` package version is not a PyPI release)
 
 The live-shell suite (`--features live-shells`) covers Set (normal, empty, quotes, `$HOME`, backticks, newlines, `!`, punctuation, Unicode), Prepend/Append on unset/empty/set variables, Unset, and loader behavior. It also checks that adversarial values (canary files) remain literal.
 

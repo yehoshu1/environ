@@ -112,7 +112,7 @@ cargo test -p environ-services -- --test-threads=1
 cargo test -p environ-app --features test-support ui_tests
 ```
 
-The live-shell tests need all eleven shells installed. On Debian/Ubuntu, `./script/install-test-shells.sh` installs distro shells plus pinned PowerShell 7.7.1, Nushell 0.118.0, Elvish 0.21.0 and Xonsh 0.19.4. Without `REQUIRE_SHELLS=1`, live tests skip missing shells locally.
+The live-shell tests need all eleven shells installed. On Debian/Ubuntu, `./script/install-test-shells.sh` installs distro shells plus pinned PowerShell 7.7.1, Nushell 0.118.0, Elvish 0.21.0 and Xonsh 0.19.3. Without `REQUIRE_SHELLS=1`, live tests skip missing shells locally.
 
 ### 4. Package a `.deb` or tarball
 
