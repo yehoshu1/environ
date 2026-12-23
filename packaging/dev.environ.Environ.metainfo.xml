@@ -16,7 +16,7 @@
       fresh terminal session.
     </p>
   </description>
-  <developer>
+  <developer id="io.github.yehoshu1">
     <name>Environ contributors</name>
   </developer>
   <url type="homepage">https://github.com/yehoshu1/environ</url>
