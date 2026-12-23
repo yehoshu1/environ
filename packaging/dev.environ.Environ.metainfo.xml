@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.environ.Environ</id>
+  <name>Environ</name>
+  <summary>Manage shell environment variables safely</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-MITNC-1.0</project_license>
+  <description>
+    <p>
+      Environ is a desktop application for editing persistent environment variables for
+      bash, zsh, fish, sh/dash, ksh, tcsh, csh, PowerShell, Nushell, Elvish, and Xonsh.
+    </p>
+    <p>
+      It previews every file change, keeps transactional backups, and asks whether to
+      restart each changed shell now or later so the new environment is loaded into a
+      fresh terminal session.
+    </p>
+  </description>
+  <developer>
+    <name>Environ contributors</name>
+  </developer>
+  <url type="homepage">https://github.com/yehoshu1/environ</url>
+  <url type="bugtracker">https://github.com/yehoshu1/environ/issues</url>
+  <url type="vcs-browser">https://github.com/yehoshu1/environ</url>
+  <launchable type="desktop-id">dev.environ.Environ.desktop</launchable>
+  <provides>
+    <binary>environ</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>Settings</category>
+  </categories>
+  <recommends>
+    <id type="desktop">org.kde.konsole.desktop</id>
+  </recommends>
+  <content_rating type="oars-1.1"/>
+</component>

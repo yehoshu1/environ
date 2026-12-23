@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/yehoshu1/environ/discussions
+    about: Ask questions, share shell setups, and discuss ideas with the community.
+  - name: Report a security vulnerability
+    url: https://github.com/yehoshu1/environ/security/advisories/new
+    about: Report vulnerabilities privately. Do not include real secrets or dotfiles in public issues.

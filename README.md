@@ -1,0 +1,197 @@
+# Environ
+
+[![CI](https://github.com/yehoshu1/environ/actions/workflows/ci.yml/badge.svg)](https://github.com/yehoshu1/environ/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/yehoshu1/environ?display_name=tag&sort=semver)](https://github.com/yehoshu1/environ/releases/latest)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](rust-toolchain.toml)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-2a78d6.svg)](#install)
+
+Environ is a Linux desktop application for managing persistent shell environment variables safely. It is written in Rust with [GPUI Kit](https://gpui-kit.com) (GPUI) and supports **all eleven shells in v1.0**:
+
+**bash · zsh · fish · sh/dash · ksh (ksh93/mksh) · tcsh · csh · PowerShell (`pwsh`) · Nushell (`nu`) · Elvish · Xonsh**
+
+> **How it works:** Environ stores your variables in one canonical library, generates a small native snippet for each shell, and adds one marked loader block to each selected startup file. Every apply is previewed as a diff, backed up, and committed atomically. After apply, Environ asks whether to restart each changed shell **now** or **later**.
+
+| Onboarding — every shell included | Shell workspace |
+|---|---|
+| ![Environ onboarding](docs/screenshots/onboarding.png) | ![Environ workspace](docs/screenshots/workspace-dark.png) |
+
+## Features
+
+- **One library, every shell** — shared variables or shell-specific overrides; exact Set, colon-list Prepend/Append, and Unset operations.
+- **Safe writes** — preview every change, SHA-256 conflict detection, timestamped backups + journal, atomic write-then-rename, symlink preservation, rollback on failure, crash recovery.
+- **Post-apply restart prompt** — **Restart now** opens a fresh terminal window for each selected changed shell (via `xdg-terminal-exec` or a verified emulator table); **Restart later** keeps a pending badge/banner with **Restart now** and **Dismiss**.
+- **Import** — scan existing startup files for literal assignments; dynamic expressions are shown as *not importable* and never guessed. Originals are never rewritten.
+- **History & restore** — every applied transaction is listed; restoring builds a new previewed transaction from the backup's before-state.
+- **Secrets hygiene** — mask secret values in the table, editor and diff preview; generated files are mode `0600`; values are never logged.
+- **All local** — no network, no telemetry.
+
+## What "restart" means
+
+Environ cannot (and does not) replace processes inside terminals that are already open. **Restart now** opens a **new terminal window** running a fresh interactive/login session of that shell so the updated startup files are loaded. Existing terminal windows stay open and unchanged. Launch arguments are fixed by the shell adapter and never contain variable values. If no terminal emulator or `xdg-terminal-exec` is available, the prompt shows a copyable reload hint and keeps the shell pending.
+
+## Install
+
+Public releases are published on the [GitHub Releases page](https://github.com/yehoshu1/environ/releases/latest):
+
+| Artifact | Use |
+|---|---|
+| `environ_<version>_amd64.deb` | Debian/Ubuntu package: installs `/usr/bin/environ`, desktop entry, AppStream metadata, icon and docs. `xdg-terminal-exec` is recommended for **Restart now**. |
+| `environ-<version>-x86_64-linux.tar.gz` | Portable build: extract and run `./environ`. |
+| `SHA256SUMS` | Checksums for the release artifacts. |
+
+```bash
+# Debian / Ubuntu
+sudo apt install ./environ_0.1.0_amd64.deb
+environ
+
+# Portable
+tar -xzf environ-0.1.0-x86_64-linux.tar.gz
+cd environ-0.1.0-x86_64-linux
+./environ
+```
+
+Runtime requirements: a Wayland or X11 session with a working Vulkan driver (or software Vulkan/lavapipe), plus the shared libraries your distribution reports for the binary. `xdg-terminal-exec` or a supported terminal emulator is optional and only needed for **Restart now**.
+
+## Build from source
+
+Developed and tested on Debian 13 (trixie) / Wild OS with KDE Wayland, x86_64. Ubuntu 24.04 is used in CI.
+
+### 1. System libraries
+
+On Debian/Ubuntu:
+
+```bash
+./script/install-linux-deps.sh
+```
+
+or manually:
+
+```bash
+sudo apt-get install -y \
+  pkg-config cmake clang gcc g++ make \
+  libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev \
+  libssl-dev libzstd-dev libvulkan1 libvulkan-dev \
+  libwebkit2gtk-4.1-dev libasound2-dev
+```
+
+### 2. Build and run
+
+```bash
+git clone https://github.com/yehoshu1/environ.git
+cd environ
+cargo build --release --locked -p environ-app
+./target/release/environ
+```
+
+For development:
+
+```bash
+just run          # cargo run -p environ-app
+just check        # fmt-check, clippy, core/shells, services, app tests
+```
+
+To try the app without touching your real dotfiles, run it with temporary HOME/XDG directories:
+
+```bash
+tmp="$(mktemp -d)"
+HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" \
+  cargo run -p environ-app
+```
+
+### 3. Tests
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p environ-app --all-targets --features test-support -- -D warnings
+
+cargo test -p environ-core --lib
+REQUIRE_SHELLS=1 cargo test -p environ-shells --features live-shells -- --test-threads=1
+cargo test -p environ-services -- --test-threads=1
+cargo test -p environ-app --features test-support ui_tests
+```
+
+The live-shell tests need all eleven shells installed. On Debian/Ubuntu, `./script/install-test-shells.sh` installs distro shells plus pinned PowerShell 7.7.1, Nushell 0.118.0, Elvish 0.21.0 and Xonsh 0.19.4. Without `REQUIRE_SHELLS=1`, live tests skip missing shells locally.
+
+### 4. Package a `.deb` or tarball
+
+```bash
+./packaging/build-deb.sh        # -> dist/environ_0.1.0_amd64.deb
+./packaging/build-tarball.sh    # -> dist/environ-0.1.0-x86_64-linux.tar.gz
+```
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds both artifacts, generates `SHA256SUMS`, and creates a GitHub Release.
+
+## First run
+
+1. Pick a shell (all eleven shell families are supported; installed ones are labelled).
+2. Add variables on the **Environment** page. Use **Prepend/Append** for `PATH`-like lists; use **Set** for exact values; use **Unset** to remove an inherited variable.
+3. Press **Review & apply** and inspect the generated diffs.
+4. After applying, answer **Restart now** or **Restart later**.
+5. Open a new terminal if you chose Restart later (or use the reload command shown in the app).
+
+## Supported shells
+
+| Shell | Default startup target | Setting syntax | Restart-now fresh session |
+|---|---|---|---|
+| bash | `~/.bashrc` (optional login profile files) | `export NAME='…'` | `bash` interactive; `bash -l` when a login target is selected |
+| zsh | `${ZDOTDIR:-$HOME}/.zshenv` (optional `.zshrc`, `.zprofile`, `.zlogin`) | `export NAME='…'` | `zsh` interactive; `zsh -l` when `.zprofile`/`.zlogin` is selected |
+| fish | `${XDG_CONFIG_HOME:-~/.config}/fish/config.fish` | `set -gx …` / `set -gx --path …` / `set -e` | `fish` |
+| sh / dash | `~/.profile` | `export NAME='…'` | `sh -l` (dash) |
+| ksh / mksh | `~/.profile`, optional `~/.kshrc` (only when `$ENV` points to it) | `export NAME='…'` | `ksh -l` when `.profile` is selected |
+| tcsh | `~/.tcshrc` (or existing `~/.cshrc`) | `setenv …` / guarded prepend/append / `unsetenv` | `tcsh` interactive |
+| csh | `~/.cshrc` | `setenv …` | `csh` interactive |
+| PowerShell 7+ | `~/.config/powershell/profile.ps1` (optional host profile) | `$env:NAME = '…'` | `pwsh` interactive |
+| Nushell | `$nu.env-path` (normally `~/.config/nushell/env.nu`) | `$env.NAME = …` / list ops / `hide-env -i` | `nu` interactive |
+| Elvish | `~/.config/elvish/rc.elv` | `set E:NAME = …` | `elvish` interactive |
+| Xonsh | `~/.config/xonsh/rc.xsh` | `$NAME = '…'` | `xonsh` interactive |
+
+Per-shell quoting rules, tested versions and limitations are documented in [docs/shell-matrix.md](docs/shell-matrix.md). The safety model is in [docs/safety-model.md](docs/safety-model.md).
+
+## Known limitations
+
+- Changes affect **new** shells and apps started after applying; running processes are never modified.
+- Startup-file blind spots remain: `bash --norc`, `zsh -f`, `fish --no-config`, `env -i`, services that never start a shell, and later files that override earlier ones.
+- Environ is **not** a secret vault. Values in startup snippets are plaintext; use a dedicated secret manager for real credentials.
+- v1.0 edits user-owned shell startup files only. systemd user environment, `/etc/environment`, PAM and desktop-session environment are not included yet.
+- A startup file cannot be shared by shells with incompatible loader syntax; POSIX-family shells may share one file (Environ writes a combined loader block).
+- tcsh/csh `.login`-only targets are not loaded by the plain interactive fresh session; use the default `.tcshrc`/`.cshrc` target or open a login terminal manually.
+- Nushell cannot guard a missing `source` target at parse time; generated files must exist before loaders are installed.
+- Xonsh path-like variables reject values containing `$` or segment-leading `~` because xonsh expands them on export.
+- Command palette/global keyboard shortcuts, a standalone historical diff viewer and a Verify-snippet button are not yet surfaced in the UI. The verification engine is implemented and tested.
+
+## Removing Environ
+
+- In the app: **Startup targets → Disable shell** for each integrated shell, then **Review & apply**. This removes the marked loader block and deletes the generated snippet; your other lines remain.
+- Manual removal: delete the lines between `# >>> environ:managed-loader v1 >>>` and `# <<< environ:managed-loader v1 <<<` (inclusive) from the startup files, then delete `~/.config/environ` and `~/.local/state/environ`.
+
+## Project layout
+
+```text
+crates/environ-core       domain types, validation, resolution, special-name catalog
+crates/environ-shells     quoting, marker parser, all eleven shell adapters, import scanners
+crates/environ-services   XDG paths, state store, planner, transactions, backups, restart launcher
+crates/environ-app        GPUI Kit UI: workspace, editor, diff preview, restart prompt, import, history, settings
+packaging/                desktop entry, AppStream metadata, icon, .deb and tarball builders
+script/                   Linux dependency installer and test-shell installer
+docs/                     shell matrix, safety model, screenshots
+.github/                  CI/release workflows, Dependabot, issue and PR templates
+PLAN.md                   full implementation plan and verification appendix
+AGENTS.md                 agent operating manual (sub-agent parallelism, safety invariants)
+```
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, the shell-adapter definition of done and pull-request expectations. For security reports, follow [SECURITY.md](SECURITY.md); please do not open a public issue containing real secrets or dotfiles.
+
+- Questions and ideas: [GitHub Discussions](https://github.com/yehoshu1/environ/discussions)
+- Bugs and feature requests: [GitHub Issues](https://github.com/yehoshu1/environ/issues)
+- Private vulnerability reports: [GitHub Security Advisories](https://github.com/yehoshu1/environ/security/advisories/new)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+Environ is released under the **MIT + NO CLAUDE License (`MITNC-1.0`)** — see [LICENSE](LICENSE). It grants MIT-style permission to use, modify, distribute and sell the work, except that Anthropic, PBC and its affiliates are excluded from all rights and all text-and-data-mining rights are reserved. The license text is adapted from [`the-shop/mitnc`](https://github.com/the-shop/mitnc). `MITNC-1.0` is a custom license, not an OSI-approved license; Cargo metadata uses `license-file = "LICENSE"` (`LicenseRef-MITNC-1.0` where an SPDX identifier is needed).
+
+GPUI Kit and GPUI are Apache-2.0; Rust dependencies retain their own licenses.

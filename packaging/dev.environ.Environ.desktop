@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Environ
+GenericName=Shell Environment Manager
+Comment=Manage shell environment variables for bash, zsh, fish, and more
+Exec=environ
+Icon=dev.environ.Environ
+Terminal=false
+Categories=System;Settings;Utility;
+Keywords=environment;variables;shell;bash;zsh;fish;dotfiles;
+StartupNotify=true
+StartupWMClass=dev.environ.Environ

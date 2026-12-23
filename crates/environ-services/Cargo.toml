@@ -1,0 +1,23 @@
+[package]
+name = "environ-services"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+environ-core = { path = "../environ-core" }
+environ-shells = { path = "../environ-shells" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+similar.workspace = true
+time.workspace = true
+fs2 = "0.4"
+tempfile.workspace = true

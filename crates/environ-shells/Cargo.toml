@@ -1,0 +1,20 @@
+[package]
+name = "environ-shells"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+# Enables tests that spawn real shell binaries. They still skip cleanly when a binary is
+# absent unless REQUIRE_SHELLS=1 is set in the environment.
+live-shells = []
+
+[dependencies]
+environ-core = { path = "../environ-core" }
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
