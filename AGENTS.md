@@ -2,7 +2,7 @@
 
 This file is the operating manual for coding agents working in this repository. Read it before doing anything, then read the relevant sections of [`PLAN.md`](PLAN.md), which is the authoritative specification.
 
-**Current state:** v0.1.0 is implemented across `crates/environ-core`, `crates/environ-shells` (all eleven adapters with live tests), `crates/environ-services` (planner, transactions, backups, restart launcher) and `crates/environ-app` (GPUI Kit UI with the post-apply Restart now / Restart later flow). Packaging lives in `packaging/` and docs in `README.md`, `docs/` and `CHANGELOG.md`. Read `PLAN.md` Appendix C for the exact verification status, design deviations and remaining manual QA items (real terminal launch manual run, clean-VM install, keyboard/screen-reader pass).
+**Current state:** v0.1.0 is implemented across `crates/environ-core`, `crates/environ-shells` (all eleven adapters with live tests), `crates/environ-services` (planner, transactions, backups, restart launcher) and `crates/environ-app` (GPUI Kit UI with the post-apply Restart now / Restart later flow). Packaging lives in `packaging/` (`.deb`, `.rpm`, Arch, AppImage, tarball) with a distro-aware `script/install-linux-deps.sh`, `script/install-rust.sh`, and a multi-distro container release matrix in `.github/workflows/release.yml`; docs live in `README.md`, `docs/` and `CHANGELOG.md`. Read `PLAN.md` Appendix C for the exact verification status, design deviations and remaining manual QA items (real terminal launch manual run, clean-VM install, keyboard/screen-reader pass).
 
 ---
 

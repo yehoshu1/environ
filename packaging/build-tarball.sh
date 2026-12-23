@@ -2,6 +2,7 @@
 # Builds the portable Linux x86_64 tarball. Run from the repository root:
 #   ./packaging/build-tarball.sh
 set -euo pipefail
+umask 022
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -30,6 +31,7 @@ mkdir -p "$STAGE/packaging/icons"
 install -m 0644 packaging/dev.environ.Environ.desktop "$STAGE/packaging/dev.environ.Environ.desktop"
 install -m 0644 packaging/dev.environ.Environ.metainfo.xml "$STAGE/packaging/dev.environ.Environ.metainfo.xml"
 install -m 0644 packaging/icons/dev.environ.Environ.svg "$STAGE/packaging/icons/dev.environ.Environ.svg"
+install -m 0644 packaging/icons/dev.environ.Environ.png "$STAGE/packaging/icons/dev.environ.Environ.png"
 
 # Normalize permissions for archive extraction.
 chmod -R u+rwX,go+rX,go-w "$STAGE"

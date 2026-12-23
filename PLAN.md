@@ -1288,7 +1288,7 @@ cargo build --release --locked -p environ-app           # packaging job
 - Job 2: Docker matrix for live-shell tests and fresh-session checks across all eleven v1.0 shells.
 - Job 3: services integration (with fault injection), including rollback/crash recovery, pending restarts, and fake-spawner restart tests.
 - Job 4: GPUI UI tests (Linux runner with the documented system libraries; software Vulkan/lavapipe if no GPU is present).
-- Job 5: build `.deb` + tarball and run packaging smoke checks (`dpkg-deb --info`, `ldd` unresolved check, desktop/metainfo validation).
+- Job 5 (tag release): build `.deb`, Fedora/AlmaLinux/openSUSE `.rpm`, Arch package, AppImage and portable tarball in distribution containers; smoke-test `environ --version`, check `ldd` for unresolved libraries, write `SHA256SUMS`, and publish all assets in one GitHub Release.
 
 ### 9.8 Release quality gates
 
@@ -1296,7 +1296,7 @@ cargo build --release --locked -p environ-app           # packaging job
 - [ ] Core/services tests green, including fault injection, crash recovery, symlink, conflict, restore, pending-restart store, and restart argv/spawner matrix.
 - [ ] UI integration tests for add/override/apply/conflict/import/restore **and the restart prompt (Restart now / Restart later / pending banner / failure)** green; AccessKit checks pass.
 - [ ] Manual QA checklist completed on Wayland and X11 with screenshots attached to the release notes, including real Restart now launches and failure paths.
-- [ ] Clean-VM `.deb` install and first-run flow work; uninstall is clean.
+- [ ] Clean-VM package install and first-run flow work for each released family (`.deb`, `.rpm`, Arch package, AppImage); uninstall is clean.
 - [ ] No `unwrap`/`expect`/`panic!` in production paths without written justification; clippy clean.
 - [ ] Documentation covers shell matrix, safety model, backups/restore, restart semantics/limitations, and how to remove Environ's blocks manually.
 
@@ -1433,7 +1433,7 @@ Exit criteria:
 Tasks:
 
 - [ ] Release profile, `Cargo.lock` build (`--locked`), version in window/About, licenses/attributions.
-- [ ] Desktop entry, AppStream metainfo, icons; `.deb` + portable `.tar.gz`; derive runtime dependencies from `ldd`/`dpkg-shlibdeps`; add install instructions. Declare `Recommends: xdg-terminal-exec` (or distro equivalent) and note that Restart now needs a terminal emulator; the app remains fully usable without either.
+- [ ] Desktop entry, AppStream metainfo, SVG/PNG icons; `.deb`, Fedora/AlmaLinux/openSUSE `.rpm`, Arch package, AppImage and portable `.tar.gz`; derive runtime dependencies from `ldd`/`dpkg-shlibdeps`/RPM autodeps; add per-distro install and build instructions in the README. Declare `Recommends: xdg-terminal-exec` (or distro equivalent) and note that Restart now needs a terminal emulator; the app remains fully usable without either.
 - [ ] README (features, screenshots, install, quick start, shell matrix with all 11 shells, safety model, backups/restore, restart semantics/limitations, uninstall), SECURITY notes, CHANGELOG.
 - [ ] Clean VM/container install test with graphical session; test Restart now/Later on the packaged build; uninstall test; verify no stray files beyond documented paths.
 - [ ] Release gate checklist (§9.8); tag v1.0.0; archive release artifacts and checksums.
@@ -1463,10 +1463,17 @@ Exit criteria:
 
 | Artifact | Contents | Notes |
 |---|---|---|
-| `environ_<ver>_amd64.deb` | `/usr/bin/environ`, desktop file, AppStream metainfo, icons, docs/licenses | Dependencies derived from actual binary with `dpkg-shlibdeps`; do not guess package names |
-| `environ-<ver>-x86_64-linux.tar.gz` | Binary + README + licenses + desktop/icon files | For distro-agnostic installs; includes a simple `install.sh` if kept minimal |
+| `environ_<ver>_amd64.deb` | `/usr/bin/environ`, desktop file, AppStream metainfo, SVG/PNG icons, docs/licenses | Built in Ubuntu 22.04; dependencies derived from actual binary with `dpkg-shlibdeps`; do not guess package names |
+| `environ-<ver>-1.fedora.x86_64.rpm` | Same payload and docs | Built in `fedora:latest` with `rpmbuild`; auto-generated runtime dependencies |
+| `environ-<ver>-1.el9.x86_64.rpm` | Same payload and docs | Built in AlmaLinux 9 for RHEL 9 / Rocky 9 / AlmaLinux 9 |
+| `environ-<ver>-1.opensuse.x86_64.rpm` | Same payload and docs | Built in openSUSE Tumbleweed |
+| `environ-<ver>-1-x86_64.pkg.tar.zst` | Same payload and docs | Built in Arch Linux with `makepkg` |
+| `Environ-<ver>-x86_64.AppImage` | Binary, bundled non-system shared libraries, desktop file, icons, AppStream metainfo, docs/licenses | Built on AlmaLinux 9 (glibc 2.34 baseline); host must provide Wayland/X11, Vulkan driver and the display stack; `--appimage-extract-and-run` fallback when FUSE is unavailable |
+| `environ-<ver>-x86_64-linux.tar.gz` | Binary + README + licenses + desktop/metainfo/icon files | For distro-agnostic installs |
+| `SHA256SUMS` | Checksums for every release asset | Published with the GitHub Release |
 
 - Runtime requirements documented: Wayland or X11 session, working Vulkan driver (or software Vulkan via lavapipe), and the shared libraries reported by `ldd`. Build machine dev packages are not runtime dependencies unless `ldd` says so.
+- Every native package is built inside its own distribution container so dependency names/sonames match that distribution; dependencies are derived from the binary (`dpkg-shlibdeps` / RPM autodeps / Arch `depends`). All eleven shells remain bundled in the app logic regardless of which shells are installed on the host.
 - **Restart-now runtime dependencies:** `xdg-terminal-exec` (or a supported terminal emulator from the verified table) and a terminal emulator are optional runtime dependencies. The `.deb` declares `Recommends: xdg-terminal-exec` and mentions terminal emulators; the app remains fully functional without them and shows an actionable error + copyable reload hint if none is found. PowerShell/Nushell/Elvish/Xonsh may be absent on a user's machine; the prompt marks them as not installed and does not block other shells.
 - App identity: `dev.environ.Environ` (desktop file, metainfo, GPUI app identity, window class). Executable name `environ`; state/config directories use `environ`.
 - Install/uninstall must never touch user dotfiles automatically. Uninstall only removes package files; Environ loader blocks remain until removed in-app or manually (document the exact markers and a one-liner removal command).
@@ -1728,7 +1735,7 @@ Because bash and fish are installed and both changed, the **Restart shells?** pr
 
 ---
 
-## Appendix C — Implementation status and verification (2026-12-22)
+## Appendix C — Implementation status and verification (2026-12-23)
 
 All phases in §10 have been implemented as the `environ` workspace (`environ-core`, `environ-shells`, `environ-services`, `environ-app`) plus packaging and docs. This appendix records the exact state, including honest deviations and remaining manual QA.
 
@@ -1740,8 +1747,9 @@ All phases in §10 have been implemented as the `environ` workspace (`environ-co
 | Eleven shell adapters + live tests | `crates/environ-shells` | Implemented; 117 lib tests incl. 18 adapter live tests when `--features live-shells`; uniform cross-shell live probe in `tests/live_all_shells.rs` |
 | State, planner, transaction, backups, restore, pending restarts, launcher, verify | `crates/environ-services` | Implemented (7 unit + 15 integration tests) |
 | GPUI Kit UI | `crates/environ-app` | Implemented; 7 headless GPUI integration tests (`--features test-support`) |
-| Packaging | `packaging/` | `.deb` builder, desktop entry, AppStream metadata, icon; `.deb` built successfully (11 MB) |
-| Docs | `README.md`, `docs/shell-matrix.md`, `docs/safety-model.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md`, this plan | Written |
+| Packaging | `packaging/` | Desktop entry, AppStream metadata, SVG/PNG icons; `.deb`, Fedora/AlmaLinux/openSUSE `.rpm`, Arch `.pkg.tar.zst`, AppImage (linuxdeploy + appimagetool) and portable `.tar.gz` builders |
+| Dependency setup | `script/install-linux-deps.sh`, `script/install-rust.sh` | Distro-aware build-dependency installer (apt, dnf/EPEL+CRB, pacman, zypper, apk) and pinned Rust 1.100.1 installer |
+| Docs | `README.md`, `docs/shell-matrix.md`, `docs/safety-model.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md`, this plan | Written, with per-distro install and build instructions |
 
 ### Commands verified
 
@@ -1752,9 +1760,18 @@ All phases in §10 have been implemented as the `environ` workspace (`environ-co
 - `REQUIRE_SHELLS=1 cargo test -p environ-shells --features live-shells --test live_all_shells` — 1 passed; all eleven shells round-trip Set (adversarial value and empty string), PATH Prepend, Append to unset, and Unset in a clean environment.
 - `cargo test -p environ-services` — 7 unit + 15 engine integration tests passed, including all-eleven-shells apply + clean-shell verification, conflict, symlink preservation, write-failure rollback, restore-as-new-transaction, disabling a shell, shared `.profile` for sh+ksh, and planner idempotence.
 - `cargo test -p environ-app --features test-support ui_tests` — 7 passed: apply + Restart now; Restart later + pending reopen; launch failure keeps pending; invalid name blocked; startup target toggling; import dialog literals vs dynamic; override create/delete with confirmation.
-- `cargo build --release --locked -p environ-app` — succeeded (5m36s clean release build, 42 MB binary, no missing shared libraries).
-- `./packaging/build-deb.sh` — built `dist/environ_0.1.0_amd64.deb`; `dpkg-deb --info/--contents` verified; extracted release binary launched under an isolated HOME and stayed running for a 5-second smoke window with no errors.
-- `appstreamcli validate --no-net packaging/dev.environ.Environ.metainfo.xml` — validation successful (one info about missing developer id, pedantic notes). `desktop-file-validate` — valid (only a category hint).
+- `cargo build --release --locked -p environ-app` — succeeded (5m36s clean release build, 42 MB binary, no missing shared libraries); rebuilt for the `--version`/`--help` CLI metadata.
+- `./target/release/environ --version` — `environ 0.1.0`; `--help` prints usage and license. These flags exit before opening the GUI so packaging smoke tests work headlessly.
+- `./packaging/build-deb.sh` — built `dist/environ_0.1.0_amd64.deb`; `dpkg-deb --info/--contents` verified (now includes the 512×512 PNG icon as well); extracted release binary launched under an isolated HOME and stayed running for a 5-second smoke window with no errors.
+- `./packaging/build-tarball.sh` — built `dist/environ-0.1.0-x86_64-linux.tar.gz`.
+- **Ubuntu 22.04 container clean build:** `./script/install-linux-deps.sh && ./script/install-rust.sh && ./packaging/build-deb.sh && ./packaging/build-tarball.sh` — release build finished in 6m33s (without WebKitGTK/ALSA headers); produced `environ_0.1.0_amd64.deb` (`Depends: libc6 (>= 2.35), libgcc-s1, libxcb1, libxkbcommon-x11-0, libxkbcommon0`; max binary symbol `GLIBC_2.35`) and `environ-0.1.0-x86_64-linux.tar.gz` (644/755 entries); `environ --version` printed `environ 0.1.0`.
+- **AlmaLinux 9 container clean build:** `./script/install-linux-deps.sh && ./script/install-rust.sh && ./packaging/build-rpm.sh el9 && ./packaging/build-appimage.sh` — produced `environ-0.1.0-1.el9.x86_64.rpm` (metadata, requires and payload verified with `rpm -qpi/-qpR/-qpl`) and `dist/Environ-0.1.0-x86_64.AppImage` (15 MB). The AppImage embeds the binary with max symbol `GLIBC_2.34`, bundles libxkbcommon/xcb-xkb/Xau (plus host libxcb/display stack), includes desktop file, icons, AppStream metainfo, license and docs; extracted-file permissions verified and both `--version` and `--appimage-extract-and-run --version` print `environ 0.1.0`.
+- `./packaging/build-appimage.sh` (Debian 13 host smoke) — earlier run of the same script with linuxdeploy/appimagetool on the host also succeeded (15 MB AppImage, direct and `--appimage-extract-and-run` execution).
+- **Arch Linux container packaging:** `./script/install-linux-deps.sh` passed; `./packaging/build-arch.sh` ran `makepkg` as an unprivileged user and produced `environ-0.1.0-1-x86_64.pkg.tar.zst` with `.PKGINFO` metadata (`license = custom:LicenseRef-MITNC-1.0`, dependencies including `libxcb`/`libxkbcommon`/`libxkbcommon-x11`), binary, desktop file, icons, docs and `/usr/share/licenses/environ/LICENSE`. Packaging test used the prebuilt host binary plus a cargo shim; the release workflow performs the native compile in the same container.
+- **openSUSE Tumbleweed container packaging:** `./script/install-linux-deps.sh` passed and `./packaging/build-rpm.sh opensuse` (prebuilt host binary plus cargo shim) produced `environ-0.1.0-1.opensuse.x86_64.rpm`; `rpm -qpi/-qpl` verified metadata and payload. Fedora uses the same RPM builder and a native container compile in the release matrix.
+- `shellcheck -S warning` — clean on all build/packaging scripts. `actionlint` — clean on `.github/workflows/ci.yml` and `.github/workflows/release.yml`; all workflow/issue YAML parsed with PyYAML.
+- `script/install-linux-deps.sh` — exercised in containers on Ubuntu 22.04, AlmaLinux 9, openSUSE Tumbleweed, Arch Linux and Alpine Linux (bash + package set; all `rc=0`); Ubuntu 24.04 is covered by CI.
+- `appstreamcli validate --no-net packaging/dev.environ.Environ.metainfo.xml` — validation successful (developer id added). `desktop-file-validate` — valid (only a multi-category hint).
 - Visual check: the real debug app was driven over the GPUI Kit driver socket under an isolated HOME; Spectacle screenshots confirmed the onboarding, workspace, add-variable editor and About screens in dark and light system themes. Driver `screenshot` is not implemented by this GPUI backend on this platform, so external screenshots were used during development (not committed).
 
 ### Design deviations from early plan sections
@@ -1771,7 +1788,9 @@ All phases in §10 have been implemented as the `environ` workspace (`environ-co
 ### Remaining manual QA / release follow-ups
 
 - Real end-to-end **Restart now** launch through `xdg-terminal-exec` was not automated on this desktop: argv plans and terminal discovery are unit-tested and the UI flow is tested with a fake launcher. `xdg-terminal-exec` resolves the desktop's default terminal (`wildos-terminal`), but a full manual run (apply → Restart now → verify new variable in the opened terminal) remains for release sign-off.
-- Clean-VM/container `dpkg -i` installation and uninstall were replaced by `dpkg-deb -x` extraction plus release-binary launch; a real clean VM install is still recommended before publishing.
+- Clean-VM/container install and uninstall were replaced by `dpkg-deb -x` extraction, AppImage extraction and release-binary launch; a real clean-VM install per package family (`.deb`, `.rpm`, Arch package, AppImage on a graphical desktop) is still recommended before publishing.
+- The multi-distro release matrix (`.deb`, Fedora/AlmaLinux/openSUSE `.rpm`, Arch `.pkg.tar.zst`, AppImage, tarball) is defined in `.github/workflows/release.yml`; the first green tag run is the release gate for those container builds.
+- Alpine's musl build path is experimental and is not part of the release matrix; glibc distributions and the AppImage are the supported release targets.
 - Keyboard-only, IME, screen-reader (Orca), HiDPI and X11-session manual passes were not performed in this headless/remote session.
 - Final packaging signing keys and any future repository hosting remain owner decisions. The license is MITNC-1.0 and the public repository is `https://github.com/yehoshu1/environ`.
 

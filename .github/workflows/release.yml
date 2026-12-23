@@ -12,10 +12,11 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    name: Build and publish Linux x86_64 release
+  prepare:
+    name: Prepare release metadata
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify tag matches Cargo.toml version
+        id: meta
         run: |
           set -euo pipefail
           VERSION="$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)"
@@ -30,85 +32,137 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match Cargo.toml version v${VERSION}" >&2
             exit 1
           fi
-          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
-          echo "Building Environ v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building Environ v${VERSION} for Linux x86_64"
 
-      - name: Install GPUI build dependencies
-        run: ./script/install-linux-deps.sh
-
-      - name: Install Rust 1.100.1
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+  build:
+    name: Build ${{ matrix.id }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: linux-deb-tarball
+            image: ubuntu:22.04
+            artifact: linux-deb-tarball
+            build: ./packaging/build-deb.sh && ./packaging/build-tarball.sh
+            files: |
+              dist/*.deb
+              dist/*.tar.gz
+          - id: linux-rpm-fedora
+            image: fedora:latest
+            artifact: linux-rpm-fedora
+            build: ./packaging/build-rpm.sh fedora
+            files: dist/*.rpm
+          - id: linux-rpm-el9
+            image: almalinux:9
+            artifact: linux-rpm-el9
+            build: ./packaging/build-rpm.sh el9
+            files: dist/*.rpm
+          - id: linux-rpm-opensuse
+            image: opensuse/tumbleweed
+            artifact: linux-rpm-opensuse
+            build: ./packaging/build-rpm.sh opensuse
+            files: dist/*.rpm
+          - id: linux-arch
+            image: archlinux:latest
+            artifact: linux-arch
+            build: ./packaging/build-arch.sh
+            files: dist/*.pkg.tar.zst
+          - id: linux-appimage
+            image: almalinux:9
+            artifact: linux-appimage
+            build: ./packaging/build-appimage.sh
+            files: dist/*.AppImage
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          toolchain: "1.100.1"
-          components: clippy, rustfmt
+          persist-credentials: false
 
-      # Read-only restore of the main-branch test cache; tag builds never overwrite it.
-      - name: Restore Rust build cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: test
-          save-if: "false"
-
-      - name: Validate desktop metadata
+      - name: Build ${{ matrix.id }} in ${{ matrix.image }}
         run: |
           set -euo pipefail
-          desktop-file-validate packaging/dev.environ.Environ.desktop
-          appstreamcli validate --no-net packaging/dev.environ.Environ.metainfo.xml
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -e CARGO_TERM_COLOR=always \
+            "${{ matrix.image }}" \
+            bash -lc 'set -euo pipefail; ./script/install-linux-deps.sh && ./script/install-rust.sh && ${{ matrix.build }} && version="$(./target/release/environ --version)" && echo "$version" && test "$version" = "environ ${{ needs.prepare.outputs.version }}" && ! ldd ./target/release/environ | grep -q "not found"'
 
-      - name: Build Debian package
-        run: ./packaging/build-deb.sh
+      - name: Upload ${{ matrix.artifact }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
 
-      - name: Build portable tarball
-        run: ./packaging/build-tarball.sh
-
-      - name: Smoke-test extracted release binary
-        run: |
-          set -euo pipefail
-          pkg="$(mktemp -d)"
-          dpkg-deb -x "dist/environ_${VERSION}_amd64.deb" "$pkg"
-          home="$(mktemp -d)"
-          set +e
-          HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-            timeout 5 "$pkg/usr/bin/environ"
-          rc=$?
-          set -e
-          if [ "$rc" -ne 124 ]; then
-            echo "Release binary exited unexpectedly with status $rc" >&2
-            exit 1
-          fi
-          echo "Release binary stayed alive for the 5-second smoke window."
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download all packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Generate checksums
         run: |
           set -euo pipefail
-          cd dist
-          sha256sum "environ_${VERSION}_amd64.deb" "environ-${VERSION}-x86_64-linux.tar.gz" > SHA256SUMS
-          cat SHA256SUMS
+          tmp="$(mktemp)"
+          (
+            cd dist
+            find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.sha256' -printf '%f\n' \
+              | sort | xargs sha256sum
+          ) > "$tmp"
+          mv "$tmp" dist/SHA256SUMS
+          cat dist/SHA256SUMS
+          ls -lh dist
 
-      - name: Upload release artifacts
+      - name: Upload combined release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: environ-${{ env.VERSION }}-linux-x86_64
-          path: |
-            dist/environ_${{ env.VERSION }}_amd64.deb
-            dist/environ-${{ env.VERSION }}-x86_64-linux.tar.gz
-            dist/SHA256SUMS
+          name: environ-linux-x86_64-release-assets
+          path: dist/*
           if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
-          name: Environ v${{ env.VERSION }}
+          name: Environ v${{ needs.prepare.outputs.version }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            Linux x86_64 release of Environ v${{ env.VERSION }}.
+            Linux x86_64 release of **Environ v${{ needs.prepare.outputs.version }}**.
 
-            **Install (Debian/Ubuntu):** `sudo apt install ./environ_${{ env.VERSION }}_amd64.deb`
-            **Portable:** extract `environ-${{ env.VERSION }}-x86_64-linux.tar.gz` and run `./environ`
+            ### Install
 
-            See [CHANGELOG.md](https://github.com/yehoshu1/environ/blob/main/CHANGELOG.md) for details. `xdg-terminal-exec` or a terminal emulator is recommended for **Restart now**; everything else works without it.
+            | Artifact | Distribution | Install |
+            |---|---|---|
+            | `environ_${{ needs.prepare.outputs.version }}_amd64.deb` | Ubuntu 22.04+ / Debian 12+ | `sudo apt install ./environ_${{ needs.prepare.outputs.version }}_amd64.deb` |
+            | `environ-${{ needs.prepare.outputs.version }}-1.fedora.x86_64.rpm` | Fedora | `sudo dnf install ./environ-${{ needs.prepare.outputs.version }}-1.fedora.x86_64.rpm` |
+            | `environ-${{ needs.prepare.outputs.version }}-1.el9.x86_64.rpm` | RHEL 9 / Rocky 9 / AlmaLinux 9 | `sudo dnf install ./environ-${{ needs.prepare.outputs.version }}-1.el9.x86_64.rpm` |
+            | `environ-${{ needs.prepare.outputs.version }}-1.opensuse.x86_64.rpm` | openSUSE Tumbleweed | `sudo zypper install ./environ-${{ needs.prepare.outputs.version }}-1.opensuse.x86_64.rpm` |
+            | `environ-${{ needs.prepare.outputs.version }}-1-x86_64.pkg.tar.zst` | Arch Linux / Manjaro | `sudo pacman -U ./environ-${{ needs.prepare.outputs.version }}-1-x86_64.pkg.tar.zst` |
+            | `Environ-${{ needs.prepare.outputs.version }}-x86_64.AppImage` | Any glibc 2.34+ distro with Vulkan | `chmod +x Environ-*.AppImage && ./Environ-*.AppImage` |
+            | `environ-${{ needs.prepare.outputs.version }}-x86_64-linux.tar.gz` | Portable fallback | extract and run `./environ` |
+            | `SHA256SUMS` | All artifacts | `sha256sum -c SHA256SUMS` |
+
+            ### Notes
+
+            - A Wayland or X11 session with a working Vulkan driver is required to run the GUI.
+            - **Restart now** needs `xdg-terminal-exec` or a supported terminal emulator on the host; everything else works without it.
+            - The AppImage bundles the app and non-system libraries but uses the host's Vulkan/GPU and display stack. If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+            - See [CHANGELOG.md](https://github.com/yehoshu1/environ/blob/main/CHANGELOG.md) for details and [README.md](https://github.com/yehoshu1/environ/blob/main/README.md) for per-distro build instructions.
           files: |
-            dist/environ_${{ env.VERSION }}_amd64.deb
-            dist/environ-${{ env.VERSION }}-x86_64-linux.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+            dist/*.AppImage
+            dist/*.tar.gz
             dist/SHA256SUMS

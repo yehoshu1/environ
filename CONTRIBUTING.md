@@ -14,8 +14,9 @@ Thanks for helping improve Environ. Bug reports, shell adapter fixes, documentat
 Environ is a Rust 1.100+ workspace using GPUI Kit 1.1.0.
 
 ```bash
-./script/install-linux-deps.sh       # GPUI build dependencies (Debian/Ubuntu)
-./script/install-test-shells.sh      # optional: all eleven shells for live tests
+./script/install-linux-deps.sh       # GPUI build dependencies (apt/dnf/pacman/zypper/apk)
+./script/install-rust.sh             # optional: pinned Rust 1.100.1 via rustup
+./script/install-test-shells.sh      # optional (Debian/Ubuntu): all eleven shells for live tests
 cargo build -p environ-app
 cargo run -p environ-app
 ```
@@ -84,6 +85,12 @@ General rules:
 ## Release process (maintainers)
 
 1. Update `CHANGELOG.md` and the version in `Cargo.toml`.
-2. Run the full check suite, `./packaging/build-deb.sh` and `./packaging/build-tarball.sh`.
+2. Run the full check suite and build the packages for the release
+   (`./packaging/build-deb.sh`, `build-rpm.sh`, `build-arch.sh`,
+   `build-appimage.sh`, `build-tarball.sh` — or let the release workflow build
+   them in each distribution container).
 3. Commit, tag `vX.Y.Z`, and push the tag.
-4. `.github/workflows/release.yml` verifies the tag against `Cargo.toml`, builds the `.deb` and tarball, smoke-tests the release binary, writes `SHA256SUMS`, and publishes the GitHub Release.
+4. `.github/workflows/release.yml` verifies the tag against `Cargo.toml`, builds
+   the `.deb`, Fedora/AlmaLinux/openSUSE `.rpm`s, Arch `.pkg.tar.zst`, AppImage
+   and portable tarball in parallel containers, smoke-tests the release binary,
+   writes `SHA256SUMS`, and publishes one GitHub Release.

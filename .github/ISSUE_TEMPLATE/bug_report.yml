@@ -21,6 +21,9 @@ body:
       label: Installation method
       options:
         - .deb package
+        - .rpm package (Fedora / RHEL / openSUSE)
+        - Arch package (.pkg.tar.zst)
+        - AppImage
         - portable tarball
         - built from source
         - other

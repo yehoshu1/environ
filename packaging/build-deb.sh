@@ -2,6 +2,7 @@
 # Builds a Debian package from a release build. Run from the repository root:
 #   ./packaging/build-deb.sh
 set -euo pipefail
+umask 022
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -27,12 +28,14 @@ mkdir -p "$STAGE/DEBIAN" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/metainfo" \
   "$STAGE/usr/share/icons/hicolor/scalable/apps" \
+  "$STAGE/usr/share/icons/hicolor/512x512/apps" \
   "$STAGE/usr/share/doc/$PKG"
 
 install -m 0755 "$BIN" "$STAGE/usr/bin/environ"
 install -m 0644 packaging/dev.environ.Environ.desktop "$STAGE/usr/share/applications/dev.environ.Environ.desktop"
 install -m 0644 packaging/dev.environ.Environ.metainfo.xml "$STAGE/usr/share/metainfo/dev.environ.Environ.metainfo.xml"
 install -m 0644 packaging/icons/dev.environ.Environ.svg "$STAGE/usr/share/icons/hicolor/scalable/apps/dev.environ.Environ.svg"
+install -m 0644 packaging/icons/dev.environ.Environ.png "$STAGE/usr/share/icons/hicolor/512x512/apps/dev.environ.Environ.png"
 for doc in README.md LICENSE docs/shell-matrix.md docs/safety-model.md SECURITY.md CHANGELOG.md; do
   [ -f "$doc" ] && install -m 0644 "$doc" "$STAGE/usr/share/doc/$PKG/$(basename "$doc")"
 done
